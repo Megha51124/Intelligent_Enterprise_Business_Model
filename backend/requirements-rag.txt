@@ -1,0 +1,2 @@
+# Owner: Megha. RAG packages are added when the document modules are built.
+-r requirements.txt

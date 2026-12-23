@@ -1,0 +1,82 @@
+# Project handoff
+
+Intelligent Enterprise Management System. Backend only (FastAPI, Supabase),
+48-hour deadline starting about 10:30 IST on 23 December 2026.
+Keep this file up to date when something is built or an agreement changes.
+
+## Built
+- App factory, settings, common error format, `GET /api/v1/health`
+- Empty routers for every feature, already registered in `app/main.py`
+- Login contract (`app/core/auth.py`) and database dependency (`app/core/database.py`)
+- Shared test fixtures, including `login_as`
+- `app/practice/`: learning-only in-memory API, disabled in production
+
+## NOT built
+- Real authentication: `get_current_user` rejects every request with 401
+- Database connection: `get_db` returns 503
+- No tables, migrations or RLS policies exist yet
+- No project, task, statistics, ML, document or RAG code
+
+## Ownership
+| Person | Folders |
+|---|---|
+| Megha | `app/core`, `app/main.py`, `organizations`, `employees`, `departments`, `documents`, `rag`, `tests/conftest.py`, `requirements.txt`, `requirements-rag.txt` |
+| Liza | `app/projects` (includes statistics and dashboard), `app/tasks`, `app/ml`, `ml/`, `requirements-ml.txt` |
+
+Tell the owner before changing their files.
+
+## Code conventions
+- Python 3.12
+- In each feature: `router.py` (HTTP), `schemas.py` (validation), `service.py`
+  (business rules), `repository.py` (database queries only)
+- All routes sit under `/api/v1`. The tasks router has no prefix, so it can
+  hold both `/tasks/{id}` and `/projects/{id}/tasks`
+- Raise the errors in `app/core/errors.py`
+- Tests go in `tests/<feature>/test_<feature>_*.py`
+- Feature engineering lives in `app/ml/` and training scripts import it, so
+  training and prediction share one definition
+
+## Login contract
+`CurrentUser(user_id, organization_id, employee_id, role)`, role is
+`admin`, `manager` or `employee`. One organisation per user.
+
+- Use `Depends(get_current_user)` or `Depends(require_roles(...))`
+- Take `organization_id` from `CurrentUser`, never from the request
+- Take the database client from `Depends(get_db)`
+- In tests use `login_as`, and override `get_db` or the repository with a fake
+
+## Permissions (proposed)
+| Action | admin | manager | employee |
+|---|---|---|---|
+| Create and edit projects and tasks | yes | yes | no |
+| Delete projects and tasks | yes | no | no |
+| View | yes | yes | yes |
+| Change status of own assigned task | yes | yes | yes |
+
+## Database plan (not created yet, owner Megha)
+- `organizations(id uuid, name)`
+- `memberships(user_id, organization_id, role)`
+- `departments(id, organization_id, name)`
+- `employees(id, organization_id, user_id null, department_id null,
+  full_name, is_active)` with `unique (id, organization_id)`
+- RLS helper functions for the caller's organisation and role
+
+For Liza's tables:
+- Every table has `organization_id` and RLS enabled, with her own policies
+- Assignees are `employees.id`, not the auth user ID
+- `foreign key (assignee_id, organization_id) references
+  employees (id, organization_id)`; do the same from tasks to projects
+- The Supabase SDK cannot wrap several calls in one transaction; use a
+  database function when writes must succeed together
+
+## Git
+Branch from `main` (`megha/...`, `liza/...`), merge small pull requests often,
+pull `main` after each merge. Never commit `.env` or secret keys.
+
+## Setup (inside `backend/`)
+    python -m venv .venv
+    source .venv/bin/activate      # PowerShell: .venv\Scripts\Activate.ps1
+    pip install -r requirements-ml.txt     # Megha: requirements-rag.txt
+    cp .env.example .env
+    pytest -q
+    uvicorn app.main:app --reload
