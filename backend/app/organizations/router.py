@@ -12,6 +12,23 @@ from app.core.config import Settings
 from app.core.errors import ConflictError
 from app.core.supabase import make_client
 
+from supabase import Client
+
+from app.core.auth import CurrentUser, require_roles
+from app.core.database import get_db
+
+from app.organizations import service
+
+from app.organizations.schemas import (
+    MemberCreate,
+    MemberCreated,
+    MemberResponse,
+    MemberRoleUpdate,
+    MemberRoleUpdated,
+    MemberStatusUpdate,
+    MemberStatusUpdated,
+)
+
 router = APIRouter(prefix="/organizations", tags=["organizations"])
 
 
@@ -44,3 +61,96 @@ def create_organization(
             raise ConflictError("You already belong to an organisation") from None
         raise
     return OrganizationCreated(organization_id=result.data)
+
+
+
+# Shared dependencies for administrator-only membership APIs.
+
+AdminUser = Annotated[
+    CurrentUser,
+    Depends(require_roles("admin"))
+]
+
+Database = Annotated[
+    Client,
+    Depends(get_db)
+]
+
+
+@router.get(
+    "/members",
+    response_model=list[MemberResponse]
+)
+def list_members(
+    user: AdminUser,
+    db: Database
+) -> list[MemberResponse]:
+
+    """List all members of the administrator's organisation."""
+
+    return service.get_members(
+        db=db,
+        user=user
+    )
+
+
+@router.post(
+    "/members",
+    response_model=MemberCreated,
+    status_code=status.HTTP_201_CREATED
+)
+def add_member(
+    payload: MemberCreate,
+    user: AdminUser,
+    db: Database
+) -> MemberCreated:
+
+    """Add an existing registered user to the organisation."""
+
+    return service.create_member(
+        db=db,
+        user=user,
+        payload=payload
+    )
+
+
+@router.patch(
+    "/members/{user_id}/role",
+    response_model=MemberRoleUpdated
+)
+def update_member_role(
+    user_id: UUID,
+    payload: MemberRoleUpdate,
+    user: AdminUser,
+    db: Database
+) -> MemberRoleUpdated:
+
+    """Change the role of an organisation member."""
+
+    return service.change_member_role(
+        db=db,
+        user=user,
+        user_id=user_id,
+        payload=payload
+    )
+
+
+@router.patch(
+    "/members/{user_id}/status",
+    response_model=MemberStatusUpdated
+)
+def update_member_status(
+    user_id: UUID,
+    payload: MemberStatusUpdate,
+    user: AdminUser,
+    db: Database
+) -> MemberStatusUpdated:
+
+    """Activate or deactivate an organisation member."""
+
+    return service.change_member_status(
+        db=db,
+        user=user,
+        user_id=user_id,
+        payload=payload
+    )

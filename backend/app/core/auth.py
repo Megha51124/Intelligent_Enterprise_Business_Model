@@ -106,8 +106,10 @@ def get_identity(
     return Identity(user_id=user_id, token=token)
 
 
+
 def load_current_user(client, user_id: UUID) -> CurrentUser:
-    """Read role and organisation from the database, not from the token."""
+    """Load and validate the user's organisation membership."""
+
     membership = (
         client.table("memberships")
         .select("organization_id, role")
@@ -115,26 +117,39 @@ def load_current_user(client, user_id: UUID) -> CurrentUser:
         .execute()
         .data
     )
+
     if not membership:
-        raise ForbiddenError("You do not belong to an organisation yet")
+        raise ForbiddenError(
+            "You do not belong to an organisation yet"
+        )
+
+    organization_id = membership[0]["organization_id"]
 
     employee = (
         client.table("employees")
         .select("id, is_active")
         .eq("user_id", str(user_id))
+        .eq("organization_id", str(organization_id))
         .execute()
         .data
     )
-    if employee and not employee[0]["is_active"]:
-        raise ForbiddenError("This account has been deactivated")
+
+    if not employee:
+        raise ForbiddenError(
+            "No employee profile found for this account"
+        )
+
+    if not employee[0]["is_active"]:
+        raise ForbiddenError(
+            "This account has been deactivated"
+        )
 
     return CurrentUser(
         user_id=user_id,
-        organization_id=membership[0]["organization_id"],
+        organization_id=organization_id,
         role=membership[0]["role"],
-        employee_id=employee[0]["id"] if employee else None,
+        employee_id=employee[0]["id"],
     )
-
 
 def get_current_user(
     identity: Annotated[Identity, Depends(get_identity)],
@@ -150,5 +165,6 @@ def require_roles(*allowed: Role) -> Callable[..., CurrentUser]:
         if user.role not in allowed:
             raise ForbiddenError("You do not have permission to do this")
         return user
+
 
     return check
