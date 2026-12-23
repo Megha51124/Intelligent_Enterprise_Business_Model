@@ -93,3 +93,34 @@ and `cp`.
 ## Status on 23 December, 11:30 IST
 Skeleton pushed to `main`. Verified on Windows with Python 3.12.10: 19 tests
 passed. Module 2 (migration and authentication) was added after this.
+
+
+## Module 3 — Organisation Membership and RBAC
+
+Implemented:
+
+- GET /api/v1/organizations/members
+- POST /api/v1/organizations/members
+- PATCH /api/v1/organizations/members/{user_id}/role
+- PATCH /api/v1/organizations/members/{user_id}/status
+- Request and response schemas for membership management
+- Separate router, service and repository layers
+- Database error handling
+- Employee activation and deactivation
+- Strengthened authentication checks
+
+Database migration:
+
+`supabase/migrations/20261223160000_membership_management.sql`
+
+Applied to the shared development database.
+
+Updated current_org_id() and current_role_name() to require an active employee profile. Inactive employees are denied protected company access.
+
+Membership management is restricted to administrators. Administrators can add manager and employee roles. The original administrator cannot be demoted or deactivated through these membership APIs.
+
+The CurrentUser and get_db interfaces remain unchanged.
+
+Live membership creation, role updates, deactivation, reactivation and targeted cross-organisation access tests were completed. Automated membership tests were added and the test suite passed.
+
+Limitations: one organisation per user, no email invitation workflow, and no membership pagination yet. Comprehensive system-wide security testing remains pending.
