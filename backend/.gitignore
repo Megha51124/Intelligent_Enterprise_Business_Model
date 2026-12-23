@@ -3,3 +3,13 @@
 __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
+
+# ML datasets
+/data/
+
+# Generated ML artifacts
+/artifacts/*
+
+# Keep the selected deployment model and metrics
+!/artifacts/delay_prediction_model.joblib
+!/artifacts/model_metrics.json
