@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from datetime import datetime
+
 
 class PredictionRequest(BaseModel):
 
@@ -104,3 +106,11 @@ class PredictionResponse(BaseModel):
 class ProjectPredictionResponse(PredictionResponse):
 
     project_id: UUID
+
+
+class RiskProfileResponse(PredictionRequest):
+
+    project_id: UUID
+    organization_id: UUID
+    created_at: datetime
+    updated_at: datetime

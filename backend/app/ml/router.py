@@ -17,6 +17,15 @@ from app.ml.schemas import (
 from app.projects.router import get_project_service
 from app.projects.service import ProjectService
 
+from supabase import Client
+
+from app.core.database import get_db
+from app.projects.repository import ProjectRepository
+
+from app.ml.risk_repository import RiskProfileRepository
+from app.ml.risk_service import RiskProfileService
+from app.ml.schemas import RiskProfileResponse
+
 
 router = APIRouter(
     prefix="/ml",
@@ -117,3 +126,94 @@ def get_model_metrics(user: Manager):
         raise ServiceUnavailableError(
             "ML dependencies are unavailable"
         ) from None
+
+def get_risk_profile_service(
+    db: Annotated[Client, Depends(get_db)],
+) -> RiskProfileService:
+
+    return RiskProfileService(
+        repository=RiskProfileRepository(db),
+        projects=ProjectRepository(db),
+    )
+
+
+RiskService = Annotated[
+    RiskProfileService,
+    Depends(get_risk_profile_service),
+]
+
+
+@router.post(
+    "/projects/{project_id}/profile",
+    response_model=RiskProfileResponse,
+    status_code=201,
+)
+def create_risk_profile(
+    project_id: UUID,
+    payload: PredictionRequest,
+    user: Manager,
+    service: RiskService,
+):
+
+    return service.create(
+        user,
+        project_id,
+        payload,
+    )
+
+
+@router.get(
+    "/projects/{project_id}/profile",
+    response_model=RiskProfileResponse,
+)
+def get_risk_profile(
+    project_id: UUID,
+    user: Manager,
+    service: RiskService,
+):
+
+    return service.get(
+        user,
+        project_id,
+    )
+
+
+@router.put(
+    "/projects/{project_id}/profile",
+    response_model=RiskProfileResponse,
+)
+def update_risk_profile(
+    project_id: UUID,
+    payload: PredictionRequest,
+    user: Manager,
+    service: RiskService,
+):
+
+    return service.update(
+        user,
+        project_id,
+        payload,
+    )
+
+
+@router.get(
+    "/projects/{project_id}/predict",
+    response_model=ProjectPredictionResponse,
+)
+def predict_from_saved_profile(
+    project_id: UUID,
+    user: Manager,
+    service: RiskService,
+):
+
+    features = service.get_prediction_features(
+        user,
+        project_id,
+    )
+
+    result = run_prediction(features)
+
+    return {
+        **result,
+        "project_id": project_id,
+    }
