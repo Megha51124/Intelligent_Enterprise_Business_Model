@@ -124,3 +124,36 @@ The CurrentUser and get_db interfaces remain unchanged.
 Live membership creation, role updates, deactivation, reactivation and targeted cross-organisation access tests were completed. Automated membership tests were added and the test suite passed.
 
 Limitations: one organisation per user, no email invitation workflow, and no membership pagination yet. Comprehensive system-wide security testing remains pending.
+
+## Module 4 — Employee and Department Management
+
+Implemented department APIs:
+
+- POST /api/v1/departments
+- GET /api/v1/departments
+- PATCH /api/v1/departments/{department_id}
+- DELETE /api/v1/departments/{department_id}
+
+Implemented employee APIs:
+
+- GET /api/v1/employees
+- GET /api/v1/employees/{employee_id}
+- PATCH /api/v1/employees/{employee_id}
+
+Both modules follow the schemas, repository, service and router architecture.
+
+Active organisation members can view employee profiles and departments. Only administrators can modify these records.
+
+Employee role and activation changes remain in the organisation membership module.
+
+Department assignments use the existing composite foreign key to enforce organisation consistency.
+
+Duplicate department names and deletion of referenced departments are handled through database constraints.
+
+Manual CRUD, employee assignment, partial update and permission tests were completed. Automated employee and department tests were added.
+
+No additional database migration was required for Module 4.
+
+CurrentUser, get_db and the existing authentication interfaces remain unchanged.
+
+Known limitation: employee and department lists are currently unpaginated.
