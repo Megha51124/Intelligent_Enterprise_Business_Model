@@ -157,3 +157,57 @@ No additional database migration was required for Module 4.
 CurrentUser, get_db and the existing authentication interfaces remain unchanged.
 
 Known limitation: employee and department lists are currently unpaginated.
+
+## Liza — Project Management, Task Management and ML
+
+### Implemented
+
+- Project CRUD APIs with organisation isolation.
+- Task CRUD APIs with employee assignment, priorities and deadlines.
+- Employee permission to update their own assigned task status.
+- Automatic overdue detection.
+- ML dataset preparation, EDA and feature engineering.
+- Logistic Regression, Random Forest and gradient boosting experiments.
+- Cross-validation, hyperparameter optimisation and model evaluation.
+- Model explainability.
+- ML prediction APIs and evaluation metrics endpoint.
+- Project-specific prediction with organisation access validation.
+
+### Database migrations
+
+- 20261223170000_projects.sql
+- 20261223180000_tasks.sql
+
+Both migration files are committed to Git.
+Application to the shared Supabase database has not yet
+been confirmed. Coordinate with Megha before applying.
+
+### Selected ML prototype
+
+Model: Logistic Regression
+Features: 10
+Dataset: 4,000 simulated projects
+
+Test accuracy: 65.00%
+Test ROC-AUC: 65.38%
+Test recall: 84.90%
+
+An experimental dynamic model achieved 91.85% ROC-AUC,
+but an audit identified cumulative-value errors and
+potential simulation-related data leakage. It is not
+selected for deployment.
+
+### Testing
+
+106 automated tests passed after merging origin/main
+into liza/projects-tasks.
+
+Live project/task database security testing is pending.
+
+### Remaining integration
+
+- Project statistics and employee workloads.
+- Persistent project ML feature profiles.
+- Database-backed project delay prediction.
+- RAG and ML integration with Megha.
+- End-to-end demonstration and security verification.
