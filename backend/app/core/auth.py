@@ -1,21 +1,42 @@
-"""Shared login contract. Owner: Megha.
+"""Authentication and roles. Owner: Megha.
 
-Everyone depends on get_current_user / require_roles. Real Supabase JWT
-validation is NOT built yet, so every request is rejected. Tests substitute a
-user with app.dependency_overrides.
+1. get_identity:     is this a genuine, unexpired Supabase token?
+2. get_current_user: which organisation and role does that user have?
+3. require_roles:    is that role allowed to do this?
 """
 
 from collections.abc import Callable
+from functools import lru_cache
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, status
+import jwt
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict
 
-from app.core.errors import ForbiddenError
+from app.core.config import Settings
+from app.core.errors import ForbiddenError, ServiceUnavailableError
+from app.core.supabase import make_client
 
 Role = Literal["admin", "manager", "employee"]
+
+# Only public-key algorithms. Never take the algorithm from the token itself.
+ALGORITHMS = ["ES256", "RS256"]
+
+
+class Identity(BaseModel):
+    """A verified login. Says nothing about organisation or role."""
+
+    model_config = ConfigDict(frozen=True)
+
+    user_id: UUID
+    token: str
+
+    def __repr__(self) -> str:  # keep the token out of logs
+        return f"Identity(user_id={self.user_id})"
+
+    __str__ = __repr__
 
 
 class CurrentUser(BaseModel):
@@ -30,15 +51,96 @@ class CurrentUser(BaseModel):
 bearer = HTTPBearer(auto_error=False)
 
 
-def get_current_user(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-) -> CurrentUser:
-    # Fails closed until JWT validation replaces this body in Module 2.
-    raise HTTPException(
+def unauthorized(message: str = "Invalid or expired token") -> HTTPException:
+    return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Authentication is not available yet",
+        detail=message,
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+def get_app_settings(request: Request) -> Settings:
+    return request.app.state.settings
+
+
+@lru_cache
+def get_jwks_client(supabase_url: str) -> jwt.PyJWKClient:
+    """Fetches and caches Supabase's public signing keys."""
+    return jwt.PyJWKClient(f"{supabase_url}/auth/v1/.well-known/jwks.json", timeout=10)
+
+
+def decode_token(token: str, key, supabase_url: str) -> dict:
+    """Check signature, expiry, issuer and audience. Raises jwt.PyJWTError."""
+    return jwt.decode(
+        token,
+        key,
+        algorithms=ALGORITHMS,
+        audience="authenticated",
+        issuer=f"{supabase_url}/auth/v1",
+        options={"require": ["exp", "sub", "aud", "iss"]},
+    )
+
+
+def get_identity(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> Identity:
+    if credentials is None:
+        raise unauthorized("Not authenticated")
+    if not settings.supabase_url:
+        raise ServiceUnavailableError("Supabase is not configured")
+
+    url = settings.supabase_url.rstrip("/")
+    token = credentials.credentials
+    try:
+        signing_key = get_jwks_client(url).get_signing_key_from_jwt(token)
+        claims = decode_token(token, signing_key.key, url)
+        user_id = UUID(claims["sub"])
+    except jwt.PyJWKClientConnectionError:
+        raise ServiceUnavailableError("Cannot reach the authentication service") from None
+    except (jwt.PyJWTError, ValueError):
+        raise unauthorized() from None
+
+    if claims.get("is_anonymous"):
+        raise unauthorized()
+    return Identity(user_id=user_id, token=token)
+
+
+def load_current_user(client, user_id: UUID) -> CurrentUser:
+    """Read role and organisation from the database, not from the token."""
+    membership = (
+        client.table("memberships")
+        .select("organization_id, role")
+        .eq("user_id", str(user_id))
+        .execute()
+        .data
+    )
+    if not membership:
+        raise ForbiddenError("You do not belong to an organisation yet")
+
+    employee = (
+        client.table("employees")
+        .select("id, is_active")
+        .eq("user_id", str(user_id))
+        .execute()
+        .data
+    )
+    if employee and not employee[0]["is_active"]:
+        raise ForbiddenError("This account has been deactivated")
+
+    return CurrentUser(
+        user_id=user_id,
+        organization_id=membership[0]["organization_id"],
+        role=membership[0]["role"],
+        employee_id=employee[0]["id"] if employee else None,
+    )
+
+
+def get_current_user(
+    identity: Annotated[Identity, Depends(get_identity)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> CurrentUser:
+    return load_current_user(make_client(settings, identity.token), identity.user_id)
 
 
 def require_roles(*allowed: Role) -> Callable[..., CurrentUser]:

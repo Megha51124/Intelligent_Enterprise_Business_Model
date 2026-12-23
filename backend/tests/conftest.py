@@ -12,7 +12,14 @@ from app.main import create_app
 
 @pytest.fixture
 def app():
-    return create_app(Settings(_env_file=None, environment="test"))
+    return create_app(
+        Settings(
+            _env_file=None,
+            environment="test",
+            supabase_url="https://test.supabase.co",
+            supabase_publishable_key="sb_publishable_test",
+        )
+    )
 
 
 @pytest.fixture

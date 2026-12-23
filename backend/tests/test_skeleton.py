@@ -35,8 +35,3 @@ def test_role_check(client, login_as, role, expected):
 
 def test_database_needs_login_first(client):
     assert client.get("/probe/db").status_code == 401
-
-
-def test_database_is_not_available_yet(client, login_as):
-    login_as("admin")
-    assert client.get("/probe/db").status_code == 503

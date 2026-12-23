@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 
 from app.api import health
+from app.auth import router as auth
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.departments import router as departments
@@ -15,7 +16,7 @@ from app.rag import router as rag
 from app.tasks import router as tasks
 
 # Already connected: add endpoints inside your own router, not here.
-FEATURES = (organizations, employees, departments, documents, rag, projects, tasks, ml)
+FEATURES = (auth, organizations, employees, departments, documents, rag, projects, tasks, ml)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -30,6 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url=None if hide_docs else "/openapi.json",
     )
+    app.state.settings = settings
     register_error_handlers(app)
 
     app.include_router(health.router, prefix=settings.api_v1_prefix)
