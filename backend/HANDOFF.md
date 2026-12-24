@@ -256,3 +256,84 @@ Previews re-download and parse the document per request; there is no cache,
 job queue, rate limiter or isolated parser process. The caps do not guarantee
 bounded parser resources for adversarial compressed PDFs. Document visibility
 remains organization-wide. Blank/scanned pages are reported but not OCRed.
+
+
+## Module 7 — Embeddings, document indexing and semantic retrieval
+
+Implemented routes using the existing JWT, organization membership and
+database dependencies:
+
+- POST /api/v1/rag/documents/{document_id}/index (admin/manager; ready only)
+- POST /api/v1/rag/search (all active organization roles)
+
+Files: app/rag/embeddings.py (lazy local encoder), chunking.py (token offsets
+and overlap), schemas.py, repository.py (RPCs), service.py, router.py.
+Module 6 processing functions and document routes remain unchanged; Module 6
+preview still uses character windows, whereas persisted index chunks are token
+windows. No Liza-owned files changed.
+
+Model and indexing defaults:
+
+- sentence-transformers/all-MiniLM-L6-v2, pinned checkpoint
+  1110a243fdf4706b3f48f1d95db1a4f5529b4d41, 384 dimensions.
+- Normalized embeddings, CPU, batches of 16, tokenizer windows of 200 content
+  tokens with 40-token overlap. Up to 254 content tokens are allowed in a
+  query; model's 256 total includes two special tokens. Actual slices are
+  re-tokenized before encoding so no silent truncation.
+- 256 chunks per document, 4096 characters per chunk; Module 6 caps remain.
+  Document page numbers and normalized character offsets are persisted.
+- Same pinned model and revision encode documents and queries. Exact cosine
+  search: top_k default 5 (1–20), min_similarity default 0.30 (-1 to 1),
+  optional document_id filter. Similarity is not confidence or probability.
+- Local embeddings only; no LLM or external inference API used yet. First
+  run downloads model weights (internet needed once). RAG dependencies
+  installed separately from Liza's requirements, with lazy import so the
+  base app can still start and run mocked tests without the model.
+
+New migration: supabase/migrations/20261224122000_document_vectors.sql.
+Requires pgvector in the extensions schema (vector_norm supported). Discuss
+with Liza before applying and check for concurrent migration filenames. Run
+once through the shared team's existing migration workflow; no migrations
+from Module 1–6 should be reapplied. Shared Supabase application is pending.
+
+- document_chunks has RLS and composite FK (document_id, organization_id)
+  referencing documents, ON DELETE CASCADE. Search is SECURITY INVOKER and
+  derives the organization from the JWT through current_org_id(). Only
+  ready/indexed documents are searchable. Direct table writes are revoked.
+- Checked manager/admin SECURITY DEFINER RPCs begin_document_index,
+  finish_document_index and fail_document_index use an empty search_path and
+  server-derived organization. Revoke direct UPDATE on documents.index_status;
+  normal lifecycle status updates are unchanged.
+- Index claim creates a 15-minute processing lease. Finish locks the document
+  and publishes all chunks + indexed status atomically; failed writes roll
+  back. Old chunks are hidden during processing/failed status. A stale worker
+  cannot publish or fail a newer run. An interrupted run can be retried once
+  the lease expires. Deleting a document hides vectors and cascades rows.
+- Directly invoking a checked indexing RPC is possible for a trusted manager
+  in their own organization; the database validates shape, tenant and state
+  but cannot attest that the supplied text/vector actually came from MiniLM.
+  A production worker-only write path would require a separate trusted
+  service identity or server-side authorization.
+
+Verification on Python 3.12.16, 24 December 2026:
+
+- 46 fast Module 7 tests passed, 2 opt-in model tests skipped by default.
+- Full suite: 175 passed, 2 skipped by design (22 dependency warnings).
+- With RUN_MODEL_TESTS=1, both real MiniLM tests passed. On three tiny,
+  synthetic labeled English questions, Recall@1=1.0 and MRR=1.0 (not a
+  production quality benchmark). Actual model download and inference ran.
+- 12 database integration checks passed using embedded PostgreSQL/pgvector
+  and minimal Auth/Storage schema stubs, executing all four actual project
+  migrations. Verified real SQL ordering, threshold/filter, tenant RLS,
+  manager/employee restrictions, atomic rollback, stale run, deletion,
+  inactive users and anon denial. Transport test verifies SDK RPC JWT.
+- Live shared Supabase/Swagger tests remain pending. No changes to remote DB
+  or GitHub were made by this implementation.
+
+Limitations/next: CPU synchronous indexing, no background queue or parser
+isolation; lease expiration requires explicit retry; exact search intentionally
+uses no HNSW yet (small corpus; compare ANN recall when growing). Model is
+English-oriented; multilingual retrieval needs a different model/evaluation.
+0.30 threshold is an initial demo setting, not calibrated confidence. For
+Module 8, call search_documents to build context, enforce source grounding,
+handle empty/low-evidence matches and treat retrieved text as untrusted.
