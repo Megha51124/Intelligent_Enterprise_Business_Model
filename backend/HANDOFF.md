@@ -193,3 +193,66 @@ Live document upload, metadata retrieval, download and targeted permission tests
 Pending: document text extraction, chunking, embedding generation, vector indexing, semantic search and RAG.
 
 Known limitations: document visibility is organisation-wide, scanned PDF OCR is unsupported, and additional production security hardening is required.
+
+## Module 6 — Document Text Extraction and Chunking
+
+Implemented a read-only preview endpoint:
+
+- GET /api/v1/documents/{document_id}/chunks?limit=20&offset=0
+
+Architecture:
+
+- `app/documents/processing.py`: pure PDF/TXT extraction, normalization
+  and overlapping character chunks, reusable independently of Storage/HTTP.
+- Existing `repository.py` downloads private bytes with the JWT-scoped client.
+- Existing `service.py` checks organization, document readiness and byte size,
+  calls the processor, and paginates the result.
+- Existing `router.py` and `schemas.py` expose typed chunk metadata.
+- `requirements.txt` includes `pypdf==6.21.4` so both feature installs
+  can load the existing document router. No changes to Liza's modules.
+
+Processing rules:
+
+- PDF: extract the text layer per physical page; preserve 1-based page numbers,
+  report pages with no extractable text. No OCR or encrypted PDF support.
+- TXT: UTF-8 (including UTF-8 BOM); page number and page count are null.
+- Unicode NFC and whitespace/control-character normalization; preserve case,
+  punctuation and non-English characters.
+- 800-character windows with a 120-character overlap, scoped to each page.
+  Global chunk indexes start at 0. Offsets are normalized-page character
+  offsets (start inclusive, end exclusive), not PDF byte positions.
+- Processing caps: the existing 10 MB file limit, 200 PDF pages, and
+  1,000,000 extracted characters (also checked before normalization).
+  Preview response pagination defaults to 20, with a maximum of 100 chunks.
+- Invalid/corrupt/encrypted/blank files and processing limits return a
+  structured 422; Storage/network issues use existing error handling.
+
+Security and state:
+
+- Same active-organization visibility as ready-document downloads:
+  admin, manager and employee may preview; no user-supplied organization
+  or storage path. JWT is forwarded to Storage and RLS still applies.
+- Other organizations' documents or hidden records return 404.
+- Managers/admins receive 409 for their non-ready documents.
+- Preview is read-only and never changes status/index_status; it does not
+  persist chunk rows, embeddings, or an index.
+- **No database migration required.** Do not rerun existing migrations.
+  Coordinate the new vector/chunk schema with Liza for Module 7.
+
+Validation on Python 3.12.16 (24 December 2026):
+
+- Module 6: 43 tests passed, 4 dependency warnings.
+- Full suite: 129 passed, 20 dependency warnings.
+- Tests use real generated PDF files and mock Supabase database/Storage I/O.
+  An HTTP transport test checks the JWT header on the new private download.
+- Initial unchanged suite: 84 passed, 2 environment-only failures caused by
+  missing SOCKS proxy support. Installing the optional `httpx[socks]`
+  extra in the test environment resolved this; no existing pins changed.
+- Live shared Supabase/Swagger testing is still pending.
+
+Known limitations: fixed-character chunking may cut a word and is not
+model-token-aware; Module 7 will introduce tokenizer-aware windows.
+Previews re-download and parse the document per request; there is no cache,
+job queue, rate limiter or isolated parser process. The caps do not guarantee
+bounded parser resources for adversarial compressed PDFs. Document visibility
+remains organization-wide. Blank/scanned pages are reported but not OCRed.
