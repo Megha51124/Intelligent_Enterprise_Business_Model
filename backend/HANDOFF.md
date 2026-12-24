@@ -448,3 +448,50 @@ handle empty/low-evidence matches and treat retrieved text as untrusted.
   Keep this demo restricted to fictional content; production needs
   per-tenant policy, DLP/privacy controls, stronger evaluation,
   monitoring, access policy review and hardened abuse prevention.
+
+## Module: Integrated Project Intelligence
+
+Owner: Liza
+
+### Implemented functionality
+
+- Database-backed project delay prediction.
+- Persistent project risk profiles.
+- Project progress and employee workload statistics.
+- Integration with Gemini-based RAG.
+- Rule-based project recommendations.
+- Role-based access control for project insights.
+- Graceful fallback when the RAG service is unavailable.
+
+### API endpoint
+
+POST /api/v1/ml/projects/{project_id}/insights
+
+Access: Admin and Manager.
+
+Returns:
+- ML delay prediction and risk factors.
+- Project statistics and employee workloads.
+- Document-grounded RAG answers and source references.
+- Recommended actions.
+- Model and retrieval limitations.
+
+### Testing
+
+- Project intelligence integration: 10 passed.
+- Combined regression suite: 303 passed, 2 skipped.
+- Live Gemini tests excluded.
+- Dependency check: no broken requirements.
+
+### Database
+
+- No new database migration required for this integration.
+- Shared database migration application must still be verified.
+
+### Limitations
+
+- ML model trained on simulated project data.
+- Real-world predictive accuracy is not established.
+- RAG evidence may not be specific to the selected project.
+- Recommendations are rule-based and require human review.
+- Live Gemini integration testing remains pending.
