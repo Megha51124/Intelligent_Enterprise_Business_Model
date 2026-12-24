@@ -1,0 +1,102 @@
+{
+    "model_version": "1.0.0",
+    "model_name": "LogisticRegression",
+    "dataset_type": "synthetic",
+    "total_records": 4000,
+    "training_records": 3200,
+    "testing_records": 800,
+    "features": [
+        "Project_Type",
+        "Team_Size",
+        "Estimated_Timeline_Months",
+        "Complexity_Score",
+        "Methodology_Used",
+        "Team_Experience_Level",
+        "External_Dependencies_Count",
+        "Requirement_Stability",
+        "Priority_Level",
+        "Project_Budget_USD"
+    ],
+    "random_state": 42,
+    "selection_metric": "roc_auc",
+    "sklearn_version": "1.10.0",
+    "cross_validation": {
+        "DummyClassifier": {
+            "roc_auc_mean": 0.5,
+            "roc_auc_std": 0.0,
+            "f1_mean": 0.7592087158550064,
+            "accuracy_mean": 0.6118750000000001
+        },
+        "LogisticRegression": {
+            "roc_auc_mean": 0.6707884964805639,
+            "roc_auc_std": 0.026239889240657965,
+            "f1_mean": 0.7445099885893646,
+            "accuracy_mean": 0.6496875
+        },
+        "RandomForest": {
+            "roc_auc_mean": 0.6653156612769308,
+            "roc_auc_std": 0.02339646376564862,
+            "f1_mean": 0.7437630991041038,
+            "accuracy_mean": 0.6449999999999999
+        }
+    },
+    "baseline_test_metrics": {
+        "accuracy": 0.6125,
+        "precision": 0.6125,
+        "recall": 1.0,
+        "f1_score": 0.7596899224806202,
+        "roc_auc": 0.5,
+        "average_precision": 0.6125,
+        "brier_score": 0.23734414062500003,
+        "confusion_matrix": [
+            [
+                0,
+                310
+            ],
+            [
+                0,
+                490
+            ]
+        ]
+    },
+    "test_metrics": {
+        "accuracy": 0.65,
+        "precision": 0.6688102893890675,
+        "recall": 0.8489795918367347,
+        "f1_score": 0.7482014388489209,
+        "roc_auc": 0.6538314680710994,
+        "average_precision": 0.7477404607312717,
+        "brier_score": 0.22142127991294328,
+        "confusion_matrix": [
+            [
+                104,
+                206
+            ],
+            [
+                74,
+                416
+            ]
+        ]
+    },
+    "it_project_test_records": 282,
+    "it_project_test_metrics": {
+        "accuracy": 0.6843971631205674,
+        "precision": 0.6867924528301886,
+        "recall": 0.9680851063829787,
+        "f1_score": 0.8035320088300221,
+        "roc_auc": 0.6410706201901313,
+        "average_precision": 0.7797448528813646,
+        "brier_score": 0.21091438791669373,
+        "confusion_matrix": [
+            [
+                11,
+                83
+            ],
+            [
+                6,
+                182
+            ]
+        ]
+    },
+    "limitation": "Trained using simulated project data. Real-world predictive accuracy is not established."
+}

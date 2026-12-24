@@ -158,6 +158,59 @@ CurrentUser, get_db and the existing authentication interfaces remain unchanged.
 
 Known limitation: employee and department lists are currently unpaginated.
 
+## Liza — Project Management, Task Management and ML
+
+### Implemented
+
+- Project CRUD APIs with organisation isolation.
+- Task CRUD APIs with employee assignment, priorities and deadlines.
+- Employee permission to update their own assigned task status.
+- Automatic overdue detection.
+- ML dataset preparation, EDA and feature engineering.
+- Logistic Regression, Random Forest and gradient boosting experiments.
+- Cross-validation, hyperparameter optimisation and model evaluation.
+- Model explainability.
+- ML prediction APIs and evaluation metrics endpoint.
+- Project-specific prediction with organisation access validation.
+
+### Database migrations
+
+- 20261223170000_projects.sql
+- 20261223180000_tasks.sql
+
+Both migration files are committed to Git.
+Application to the shared Supabase database has not yet
+been confirmed. Coordinate with Megha before applying.
+
+### Selected ML prototype
+
+Model: Logistic Regression
+Features: 10
+Dataset: 4,000 simulated projects
+
+Test accuracy: 65.00%
+Test ROC-AUC: 65.38%
+Test recall: 84.90%
+
+An experimental dynamic model achieved 91.85% ROC-AUC,
+but an audit identified cumulative-value errors and
+potential simulation-related data leakage. It is not
+selected for deployment.
+
+### Testing
+
+106 automated tests passed after merging origin/main
+into liza/projects-tasks.
+
+Live project/task database security testing is pending.
+
+### Remaining integration
+
+- Project statistics and employee workloads.
+- Persistent project ML feature profiles.
+- Database-backed project delay prediction.
+- RAG and ML integration with Megha.
+- End-to-end demonstration and security verification.
 ## Module 5 — Private Document Management
 
 Implemented:
@@ -395,3 +448,50 @@ handle empty/low-evidence matches and treat retrieved text as untrusted.
   Keep this demo restricted to fictional content; production needs
   per-tenant policy, DLP/privacy controls, stronger evaluation,
   monitoring, access policy review and hardened abuse prevention.
+
+## Module: Integrated Project Intelligence
+
+Owner: Liza
+
+### Implemented functionality
+
+- Database-backed project delay prediction.
+- Persistent project risk profiles.
+- Project progress and employee workload statistics.
+- Integration with Gemini-based RAG.
+- Rule-based project recommendations.
+- Role-based access control for project insights.
+- Graceful fallback when the RAG service is unavailable.
+
+### API endpoint
+
+POST /api/v1/ml/projects/{project_id}/insights
+
+Access: Admin and Manager.
+
+Returns:
+- ML delay prediction and risk factors.
+- Project statistics and employee workloads.
+- Document-grounded RAG answers and source references.
+- Recommended actions.
+- Model and retrieval limitations.
+
+### Testing
+
+- Project intelligence integration: 10 passed.
+- Combined regression suite: 303 passed, 2 skipped.
+- Live Gemini tests excluded.
+- Dependency check: no broken requirements.
+
+### Database
+
+- No new database migration required for this integration.
+- Shared database migration application must still be verified.
+
+### Limitations
+
+- ML model trained on simulated project data.
+- Real-world predictive accuracy is not established.
+- RAG evidence may not be specific to the selected project.
+- Recommendations are rule-based and require human review.
+- Live Gemini integration testing remains pending.
