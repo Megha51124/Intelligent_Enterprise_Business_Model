@@ -157,3 +157,39 @@ No additional database migration was required for Module 4.
 CurrentUser, get_db and the existing authentication interfaces remain unchanged.
 
 Known limitation: employee and department lists are currently unpaginated.
+
+## Module 5 — Private Document Management
+
+Implemented:
+
+- POST /api/v1/documents
+- GET /api/v1/documents
+- GET /api/v1/documents/{document_id}
+- GET /api/v1/documents/{document_id}/download
+- DELETE /api/v1/documents/{document_id}
+
+Features:
+
+- Private Supabase Storage bucket
+- PDF and UTF-8 TXT support
+- 10 MB file size limit
+- File validation and unique storage paths
+- Organisation-level access isolation
+- Admin and manager upload/delete permissions
+- Signed download URLs with 60-second expiration
+- Pagination
+- Document upload and indexing statuses
+- Partial failure handling and cleanup
+- Authenticated Storage access through the updated make_client()
+
+Migration applied:
+
+`supabase/migrations/20261223230000_documents_storage.sql`
+
+Automated document tests cover file validation, role restrictions, upload and deletion failure handling, and mocked organisation isolation.
+
+Live document upload, metadata retrieval, download and targeted permission tests were completed.
+
+Pending: document text extraction, chunking, embedding generation, vector indexing, semantic search and RAG.
+
+Known limitations: document visibility is organisation-wide, scanned PDF OCR is unsupported, and additional production security hardening is required.
