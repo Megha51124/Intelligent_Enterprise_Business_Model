@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from app.ai import router as ai
 from app.api import health
 from app.auth import router as auth
 from app.core.config import Settings, get_settings
@@ -15,8 +16,8 @@ from app.projects import router as projects
 from app.rag import router as rag
 from app.tasks import router as tasks
 
-# Already connected: add endpoints inside your own router, not here.
-FEATURES = (auth, organizations, employees, departments, documents, rag, projects, tasks, ml)
+# Register feature routers once; add their endpoints inside each feature.
+FEATURES = (auth, organizations, employees, departments, documents, rag, ai, projects, tasks, ml)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

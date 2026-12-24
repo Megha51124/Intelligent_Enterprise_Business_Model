@@ -337,3 +337,61 @@ English-oriented; multilingual retrieval needs a different model/evaluation.
 0.30 threshold is an initial demo setting, not calibrated confidence. For
 Module 8, call search_documents to build context, enforce source grounding,
 handle empty/low-evidence matches and treat retrieved text as untrusted.
+
+
+## Module 8 — Grounded question answering (Gemini RAG)
+
+- Adds POST /api/v1/ai/ask for authenticated active organization members.
+  Reuses Module 7 search_documents with the caller's JWT and organization
+  isolation; optional document_id constrains retrieval. No new migration.
+- Request: question, top_k (1–10, default 5), min_similarity (0.10–1.0,
+  default 0.20), optional document_id. The Module 7 tokenizer still limits
+  the question to 254 content tokens. At most five distinct passages and
+  12,000 context characters are submitted. The similarity threshold is
+  a demo setting, not a confidence probability.
+- app/ai/context.py bounds and deduplicates retrieval, blocks obvious
+  instruction overrides, builds JSON with question + ephemeral S1/S2
+  labels + passage text, and validates claim evidence against those
+  exact passages. The model receives no separate tenant/UUID/filename,
+  JWT, path, embedding or similarity metadata. Text itself can contain
+  confidential data; this is NOT anonymization.
+- app/ai/prompts.py sets the grounding and untrusted-content instructions
+  and the JSON response schema. app/ai/gemini.py calls Google Gen AI
+  SDK 3.12.0 with Gemini Developer API (default gemini-3.8-flash);
+  bounded output, 45-second SDK timeout, no retries, no model tools,
+  max two concurrent calls per process, and sanitized provider errors.
+- app/ai/service.py orchestrates retrieval, generation, and validation.
+  It returns an explicit abstention when retrieval is empty, the model
+  abstains, or any claim has invalid source/quote, obvious override,
+  or an unsupported numeric mention. Server constructs citations using
+  real database metadata and normalized text character offsets.
+  Response includes status, reason, answer, sources, model metadata,
+  retrieved_count and context_source_count. No response caching.
+- Install google-genai==3.12.0 from requirements-rag.txt. Base and Liza's
+  ML installs can still import the app without this optional dependency.
+  Add GEMINI_API_KEY (secret), GEMINI_MODEL, and
+  GEMINI_ALLOW_DOCUMENT_CONTEXT to local backend/.env. Default opt-in
+  is false. Only enable for an approved environment with fictional,
+  non-sensitive demo content; never submit real HR or confidential company
+  material to an unpaid Google AI Studio/Gemini API project. Confirm
+  provider terms, enterprise approval and data-retention policy before
+  any production deployment. Global opt-in is not a DLP or tenant policy.
+  Keep .env ignored by Git. Tests use fake keys except the opt-in live
+  tests. Provider errors return HTTP 503 without raw provider errors.
+- Verification on Python 3.12, 24 December 2026: full suite 230 passed,
+  4 skipped (21 dependency warnings). Fifty-five Module 8 tests passed
+  including mocked real Google SDK HTTP transport and Module 7 retrieval
+  integration; two live Gemini tests skipped. The other two skips are
+  opt-in real MiniLM tests. pip check: no broken requirements found.
+  No actual Gemini request, shared database change, or GitHub action
+  performed here. Live Swagger and real-key model verification pending.
+  RUN_GEMINI_TESTS=1 opts into two live requests with synthetic content;
+  quota/cost may apply. Normal tests make no Gemini calls.
+- Limitations: exact quote and numeric checks establish provenance and
+  limited consistency, not semantic entailment. Prompt-injection
+  detection is heuristic, not exhaustive. The system may abstain on
+  legitimate inputs or produce unsupported paraphrases despite checks.
+  No distributed quota/rate limiter, chat history or background worker.
+  Keep this demo restricted to fictional content; production needs
+  per-tenant policy, DLP/privacy controls, stronger evaluation,
+  monitoring, access policy review and hardened abuse prevention.
