@@ -1,2 +1,8 @@
-# Owner: Megha. RAG packages are added when the document modules are built.
 -r requirements.txt
+
+sentence-transformers==5.1.2
+torch==2.9.1
+transformers==4.57.6
+
+requirements-ml.txt.
+google-genai==3.12.0
