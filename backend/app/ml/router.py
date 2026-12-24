@@ -26,6 +26,20 @@ from app.ml.risk_repository import RiskProfileRepository
 from app.ml.risk_service import RiskProfileService
 from app.ml.schemas import RiskProfileResponse
 
+from fastapi import Response
+
+from app.ai.schemas import AskRequest
+
+from app.core.auth import get_app_settings
+from app.core.config import Settings
+
+from app.ml.insights import (
+    ProjectInsightsResponse,
+    build_project_insights,
+)
+
+from app.projects.router import StatisticsService
+
 
 router = APIRouter(
     prefix="/ml",
@@ -217,3 +231,31 @@ def predict_from_saved_profile(
         **result,
         "project_id": project_id,
     }
+
+@router.post(
+    "/projects/{project_id}/insights",
+    response_model=ProjectInsightsResponse,
+)
+def get_project_insights(
+    project_id: UUID,
+    payload: AskRequest,
+    response: Response,
+    user: Manager,
+    service: RiskService,
+    statistics: StatisticsService,
+    db: Annotated[Client, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+):
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return build_project_insights(
+        db=db,
+        user=user,
+        settings=settings,
+        project_id=project_id,
+        payload=payload,
+        risk_service=service,
+        statistics_service=statistics,
+        predict=run_prediction,
+    )
