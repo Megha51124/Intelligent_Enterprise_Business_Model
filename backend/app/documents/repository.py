@@ -90,3 +90,8 @@ def create_download_url(db: Client, path: str, expires_in: int, file_name: str) 
         path, expires_in, {"download": file_name}
     )
     return result["signedURL"]
+
+
+def download_file(db: Client, path: str) -> bytes:
+    """Download private bytes using the existing JWT-scoped Storage client."""
+    return db.storage.from_(BUCKET).download(path)

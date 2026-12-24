@@ -20,8 +20,8 @@ from app.core.errors import (
     NotFoundError,
     ServiceUnavailableError,
 )
-from app.documents import repository
-from app.documents.schemas import DocumentResponse, DownloadResponse
+from app.documents import processing, repository
+from app.documents.schemas import DocumentChunksResponse, DocumentResponse, DownloadResponse
 
 logger = logging.getLogger(__name__)
 
@@ -199,3 +199,39 @@ def delete_document(db: Client, user: CurrentUser, document_id: UUID) -> None:
             raise NotFoundError("Document not found")
         repository.remove_file(db, row["storage_path"])
         repository.delete_document(db, user.organization_id, document_id)
+
+def preview_chunks(
+    db: Client, user: CurrentUser, document_id: UUID, limit: int, offset: int
+) -> DocumentChunksResponse:
+    """Extract a ready document without writing to metadata, Storage or an index."""
+    row = find_document(db, user, document_id)
+    if row["status"] != "ready":
+        raise ConflictError("This document is not available for processing")
+
+    # The path and MIME type come from trusted, organization-scoped metadata,
+    # not from a user-supplied path or URL.
+    with handle_errors():
+        content = repository.download_file(db, row["storage_path"])
+    if len(content) > MAX_FILE_BYTES:
+        raise FileTooLargeError("The file is larger than 10 MB")
+    if len(content) != row["size_bytes"]:
+        raise ServiceUnavailableError("Stored file size does not match document metadata")
+
+    pages = processing.extract_pages(content, row["mime_type"])
+    chunks = processing.chunk_pages(pages)
+
+    return DocumentChunksResponse(
+        document_id=document_id,
+        file_name=row["file_name"],
+        page_count=len(pages) if row["mime_type"] == "application/pdf" else None,
+        pages_without_text=[
+            page.page_number for page in pages
+            if page.page_number is not None and not page.text
+        ],
+        chunk_size=processing.CHUNK_SIZE,
+        chunk_overlap=processing.CHUNK_OVERLAP,
+        total_chunks=len(chunks),
+        limit=limit,
+        offset=offset,
+        chunks=chunks[offset:offset + limit],
+    )

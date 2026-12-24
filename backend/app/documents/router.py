@@ -9,7 +9,7 @@ from supabase import Client
 from app.core.auth import CurrentUser, get_current_user, require_roles
 from app.core.database import get_db
 from app.documents import service
-from app.documents.schemas import DocumentResponse, DownloadResponse
+from app.documents.schemas import DocumentChunksResponse, DocumentResponse, DownloadResponse
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -54,3 +54,16 @@ def download_document(document_id: UUID, user: AuthenticatedUser, db: Database) 
 def delete_document(document_id: UUID, user: ManagerUser, db: Database) -> Response:
     service.delete_document(db, user, document_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+@router.get("/{document_id}/chunks", response_model=DocumentChunksResponse)
+def preview_chunks(
+    document_id: UUID,
+    response: Response,
+    user: AuthenticatedUser,
+    db: Database,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> DocumentChunksResponse:
+    """Preview normalized, overlapping chunks of a ready document (read-only)."""
+    response.headers["Cache-Control"] = "no-store"
+    return service.preview_chunks(db, user, document_id, limit, offset)
