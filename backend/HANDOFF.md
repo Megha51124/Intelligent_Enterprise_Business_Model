@@ -495,3 +495,85 @@ Returns:
 - RAG evidence may not be specific to the selected project.
 - Recommendations are rule-based and require human review.
 - Live Gemini integration testing remains pending.
+
+## Final ML Experiments — Software Project Delay Prediction
+
+Owner: Liza
+
+### Dataset
+
+- 4,000 simulated project records.
+- 1,381 IT project records.
+- 25 software-relevant candidate features.
+- Timing-sensitive features excluded from the latest experiments.
+
+### Techniques implemented
+
+- Exploratory data analysis.
+- Feature selection and leakage auditing.
+- Feature engineering.
+- Numerical and categorical preprocessing.
+- Stratified five-fold cross-validation.
+- IT-only and cross-domain training comparison.
+- Logistic Regression.
+- Random Forest.
+- HistGradientBoosting.
+- XGBoost.
+- CatBoost.
+- LightGBM.
+- Explainable prediction factors.
+- ML and RAG integration.
+
+### Latest experiment results
+
+Best development experiment:
+- Strategy: Cross-domain training.
+- Model: Logistic Regression.
+- Accuracy: 69.97%.
+- ROC-AUC: 66.95%.
+- F1 score: 80.06%.
+
+### Earlier dynamic model
+
+- Accuracy: 81.88%.
+- ROC-AUC: 91.85%.
+- Not deployed due to potential simulation-related data leakage.
+
+### Reproduce experiments
+
+Install requirements-ml-experiments.txt, obtain the original
+datasets and run:
+
+python -m app.ml.audit_features
+python -m app.ml.train_software_v3
+
+### Final decision
+
+Retain the existing deployed prediction model.
+New experiments are preserved for research and learning.
+
+Real-world predictive accuracy has not been established.
+
+### Database verification
+
+Projects, tasks and project risk profiles migrations were
+manually applied to the shared Supabase database.
+
+All nine application tables were verified to have RLS enabled.
+All eleven expected project-related policies were present.
+
+### Testing
+
+- Previous automated regression suite: 303 passed, 2 skipped,
+  with live Gemini tests excluded.
+- Live server health verified.
+- Live admin authentication verified.
+- Live project creation verified.
+- Full authenticated end-to-end verification not independently
+  completed by Liza.
+
+### Frontend
+
+A separate frontend prototype exists on liza/frontend.
+Authentication is connected to the backend.
+Dashboard and project management still use demo data.
